@@ -3,7 +3,7 @@
 
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { Serwist } from "serwist";
+import { NetworkFirst, NetworkOnly, Serwist } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -18,7 +18,22 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  runtimeCaching: [
+    // Personal / admin / payment APIs: always live, never stored on the device.
+    {
+      matcher: ({ sameOrigin, url: { pathname } }) =>
+        sameOrigin &&
+        /^\/api\/(student|admin|auth|admission|content|upload)(\/|$)/.test(pathname),
+      handler: new NetworkOnly(),
+    },
+    // Site CSS/JS under /assets is not content-hashed: prefer the network so a
+    // deploy shows up on the first load instead of the second.
+    {
+      matcher: ({ sameOrigin, url: { pathname } }) => sameOrigin && pathname.startsWith("/assets/") && /\.(css|js)$/.test(pathname),
+      handler: new NetworkFirst({ cacheName: "site-assets", networkTimeoutSeconds: 4 }),
+    },
+    ...defaultCache,
+  ],
   fallbacks: {
     entries: [
       {

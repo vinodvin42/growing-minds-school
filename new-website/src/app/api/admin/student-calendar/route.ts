@@ -12,7 +12,7 @@ export async function GET() {
   }
 
   const year = academicYear();
-  const data = await getStudentCalendarData(year);
+  const data = await getStudentCalendarData(year, { fresh: true });
 
   return NextResponse.json({
     success: true,

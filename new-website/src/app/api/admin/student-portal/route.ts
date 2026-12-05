@@ -11,7 +11,7 @@ export async function GET() {
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
   }
 
-  const data = await getStudentPortalData();
+  const data = await getStudentPortalData({ fresh: true });
   return NextResponse.json({
     success: true,
     ...data,
@@ -35,7 +35,10 @@ export async function PUT(request: Request) {
     const homework = Array.isArray(body.homework) ? body.homework : existing.homework;
     const messages = Array.isArray(body.messages) ? body.messages : existing.messages;
 
-    const saved = await saveStudentPortalData({ homework, messages });
+    const saved = await saveStudentPortalData(
+      { homework, messages },
+      { homework: Array.isArray(body.homework), messages: Array.isArray(body.messages) }
+    );
 
     const homeworkOnly = Array.isArray(body.homework);
     const messagesOnly = Array.isArray(body.messages);

@@ -44,7 +44,8 @@ function emptyHomework(): HomeworkItem {
     title: "",
     description: "",
     audience: "standard",
-    standard: "All",
+    // Force teachers to pick the class: defaulting to "All" leaked e.g. Nursery homework to every class.
+    standard: "",
     section: "",
     targetStudentIds: [],
     attachments: [],
@@ -90,6 +91,13 @@ export default function HomeworkEditor({ uploadFile }: { uploadFile: (f: File) =
 
   async function save(next?: StudentPortalData) {
     const payload = next ?? portal;
+    const missingClass = payload.homework.filter((h) => h.audience === "standard" && !h.standard?.trim());
+    if (missingClass.length > 0) {
+      const names = missingClass.map((h) => h.title || "Untitled").join(", ");
+      setStatus(`Choose a class for: ${names}`);
+      showError("Choose a class first", [`Pick a standard (or "All standards") for: ${names}`]);
+      return false;
+    }
     setSaving(true);
     setStatus("");
     try {

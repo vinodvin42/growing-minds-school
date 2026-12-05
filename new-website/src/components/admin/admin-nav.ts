@@ -14,7 +14,8 @@ export type AdminTab =
   | "homework"
   | "messages"
   | "fees"
-  | "calendar";
+  | "calendar"
+  | "admissions";
 
 export type AdminNavItem = {
   id: AdminTab;
@@ -65,6 +66,13 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     ],
   },
   {
+    id: "admissions",
+    label: "Admissions",
+    items: [
+      { id: "admissions", label: "Admission Fee & Applications", icon: "fa-file-invoice", hint: "Online fee, payments & applications" },
+    ],
+  },
+  {
     id: "student-app",
     label: "Student App",
     items: [
@@ -99,6 +107,7 @@ export const WEBSITE_CONTENT_TABS: AdminTab[] = [
   "teachers",
   "testimonials",
   "about",
+  "admissions",
 ];
 
 export function usesWebsiteContentSave(tab: AdminTab): boolean {

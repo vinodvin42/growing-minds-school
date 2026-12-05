@@ -15,6 +15,8 @@ export const defaultContent: SiteContent = {
       "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3768.0!2d72.8!3d19.17!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMTnCsDEwJzEyLjAiTiA3MsKwNDgnMDAuMCJF!5e0!3m2!1sen!2sin!4v1234567890",
     footerDescription:
       "Where Little Steps Lead to Bigger Dreams. Nurturing curiosity, confidence, and holistic development in every child.",
+    // Placeholder amount — confirm with the school and change in Admin → Admissions.
+    admissionFee: { enabled: true, amountInr: 500, label: "Academic Year 2026–27" },
   },
   homepage: {
     badge: "🎓 Preschool & Primary Education",

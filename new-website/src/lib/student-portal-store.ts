@@ -1,6 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { isStorageConfigured, storageErrorMessage } from "@/lib/storage/config";
-import { readStorageJson, writeStorageJson } from "@/lib/storage/index";
+import { readStorageJson, readStorageJsonMany, writeStorageJsonBatch } from "@/lib/storage/index";
 import {
   STORAGE_CACHE_TTL_MS,
   ensurePortalManifest,
@@ -8,9 +8,10 @@ import {
   homeworkJsonPaths,
   homeworkJsonPathsForStudent,
   messageJsonPaths,
-  syncHomeworkSlugsAfterSave,
-  syncMessageMonthsAfterSave,
-  updatePortalYearIndex,
+  PORTAL_MANIFEST_PATH,
+  clearPortalManifestCache,
+  uniqSorted,
+  type PortalManifest,
 } from "@/lib/portal-manifest";
 import {
   academicYear,
@@ -91,9 +92,9 @@ async function readItemsFromPaths<T>(
   suffix: string
 ): Promise<T[]> {
   const items: T[] = [];
+  const files = await readStorageJsonMany<ItemsFile<T> | { homework?: T[]; messages?: T[] }>(paths);
 
-  for (const path of paths) {
-    const file = await readStorageJson<ItemsFile<T> | { homework?: T[]; messages?: T[] }>(path);
+  for (const file of files) {
     if (!file) continue;
     if (Array.isArray((file as ItemsFile<T>).items)) {
       items.push(...(file as ItemsFile<T>).items);
@@ -107,8 +108,8 @@ async function readItemsFromPaths<T>(
   return items;
 }
 
-async function loadHomeworkItems(): Promise<HomeworkItem[]> {
-  const manifest = await ensurePortalManifest();
+async function loadHomeworkItems(fresh?: boolean): Promise<HomeworkItem[]> {
+  const manifest = await ensurePortalManifest({ fresh });
   const paths = homeworkJsonPaths(manifest);
   const fromFolders = dedupeById(await readItemsFromPaths<HomeworkItem>(paths, "homework.json"));
   if (fromFolders.length > 0) return fromFolders;
@@ -125,8 +126,7 @@ async function loadHomeworkForStudent(student: StudentProfile): Promise<Homework
   const paths = homeworkJsonPathsForStudent(manifest, year, studentSlug);
 
   const items: HomeworkItem[] = [];
-  for (const path of paths) {
-    const file = await readStorageJson<ItemsFile<HomeworkItem>>(path);
+  for (const file of await readStorageJsonMany<ItemsFile<HomeworkItem>>(paths)) {
     if (file?.items?.length) items.push(...file.items);
   }
 
@@ -138,8 +138,8 @@ async function loadHomeworkForStudent(student: StudentProfile): Promise<Homework
   return all.filter((h) => matchesStudentAudience(h, student));
 }
 
-async function loadMessageItems(): Promise<TeacherMessage[]> {
-  const manifest = await ensurePortalManifest();
+async function loadMessageItems(fresh?: boolean): Promise<TeacherMessage[]> {
+  const manifest = await ensurePortalManifest({ fresh });
   const paths = messageJsonPaths(manifest);
   const fromFolders = await readItemsFromPaths<TeacherMessage>(paths, "messages.json");
   if (fromFolders.length > 0) return fromFolders;
@@ -159,10 +159,11 @@ export async function getStudentPortalData(options?: { fresh?: boolean }): Promi
   }
 
   try {
-    const data: StudentPortalData = {
-      homework: await loadHomeworkItems(),
-      messages: await loadMessageItems(),
-    };
+    const [homework, messages] = await Promise.all([
+      loadHomeworkItems(options?.fresh),
+      loadMessageItems(options?.fresh),
+    ]);
+    const data: StudentPortalData = { homework, messages };
     memoryPortal = data;
     memoryPortalAt = Date.now();
     return data;
@@ -184,78 +185,71 @@ export async function getStudentPortalDataForStudent(student: StudentProfile): P
   return { homework, messages };
 }
 
-async function saveHomeworkByClass(items: HomeworkItem[]): Promise<void> {
+type JsonFile = { relativePath: string; data: unknown };
+
+/** Plan homework files per year/class; empties classes that no longer have items. */
+function planHomeworkFiles(items: HomeworkItem[], manifest: PortalManifest): { files: JsonFile[]; manifest: PortalManifest } {
   const partitions = partitionHomeworkByClass(items);
-  const manifest = await ensurePortalManifest();
-  const affectedYears = new Set<string>(Object.keys(manifest.years));
-  for (const key of partitions.keys()) {
-    affectedYears.add(key.split("/")[0]);
-  }
-  if (affectedYears.size === 0) {
-    affectedYears.add(academicYear());
-  }
+  const years = new Set<string>(Object.keys(manifest.years));
+  for (const key of partitions.keys()) years.add(key.split("/")[0]);
+  if (years.size === 0) years.add(academicYear());
 
-  for (const year of affectedYears) {
-    const known = getYearIndex(manifest, year).homeworkClassSlugs;
+  const files: JsonFile[] = [];
+  const nextYears = { ...manifest.years };
+
+  for (const year of years) {
+    const index = getYearIndex(manifest, year);
     const touched = new Set<string>();
-
     for (const [key, bucket] of partitions) {
       const [y, slug] = key.split("/");
       if (y !== year) continue;
-      await writeStorageJson(classHomeworkPath(y, slug), { items: bucket });
+      files.push({ relativePath: classHomeworkPath(y, slug), data: { items: bucket } });
       touched.add(slug);
     }
-
-    for (const slug of known) {
-      if (!touched.has(slug)) {
-        await writeStorageJson(classHomeworkPath(year, slug), { items: [] });
-      }
+    for (const slug of index.homeworkClassSlugs) {
+      if (!touched.has(slug)) files.push({ relativePath: classHomeworkPath(year, slug), data: { items: [] } });
     }
-
-    await updatePortalYearIndex(year, (index) =>
-      touched.size > 0
-        ? syncHomeworkSlugsAfterSave(index, [...touched])
-        : { ...index, homeworkClassSlugs: [] }
-    );
+    nextYears[year] = { ...index, homeworkClassSlugs: uniqSorted([...touched]) };
   }
+
+  return { files, manifest: { ...manifest, years: nextYears } };
 }
 
-async function writeMessagesByMonth(items: TeacherMessage[]): Promise<void> {
+/** Plan message files per year/month; empties months that no longer have items. */
+function planMessageFiles(items: TeacherMessage[], manifest: PortalManifest): { files: JsonFile[]; manifest: PortalManifest } {
   const partitions = partitionByYearMonth(items);
-  const manifest = await ensurePortalManifest();
-  const affectedYears = new Set<string>(Object.keys(manifest.years));
-  for (const yearMonth of partitions.keys()) {
-    affectedYears.add(yearMonth.split("/")[0]);
-  }
-  if (affectedYears.size === 0) {
-    affectedYears.add(academicYear());
-  }
+  const years = new Set<string>(Object.keys(manifest.years));
+  for (const yearMonth of partitions.keys()) years.add(yearMonth.split("/")[0]);
+  if (years.size === 0) years.add(academicYear());
 
-  for (const year of affectedYears) {
-    const known = getYearIndex(manifest, year).messageMonths;
+  const files: JsonFile[] = [];
+  const nextYears = { ...manifest.years };
+
+  for (const year of years) {
+    const index = getYearIndex(manifest, year);
     const touched = new Set<string>();
-
     for (const [yearMonth, bucket] of partitions) {
       if (!yearMonth.startsWith(`${year}/`)) continue;
-      await writeStorageJson(messagesPath(yearMonth), { items: bucket });
+      files.push({ relativePath: messagesPath(yearMonth), data: { items: bucket } });
       touched.add(yearMonth);
     }
-
-    for (const month of known) {
-      if (!touched.has(month)) {
-        await writeStorageJson(messagesPath(month), { items: [] });
-      }
+    for (const month of index.messageMonths) {
+      if (!touched.has(month)) files.push({ relativePath: messagesPath(month), data: { items: [] } });
     }
-
-    await updatePortalYearIndex(year, (index) =>
-      touched.size > 0
-        ? syncMessageMonthsAfterSave(index, [...touched])
-        : { ...index, messageMonths: [] }
-    );
+    nextYears[year] = { ...index, messageMonths: uniqSorted([...touched]) };
   }
+
+  return { files, manifest: { ...manifest, years: nextYears } };
 }
 
-export async function saveStudentPortalData(data: StudentPortalData): Promise<StudentPortalData> {
+/**
+ * Save homework and/or messages. Everything (data files + manifest) goes out in
+ * ONE commit, and only the parts that were actually edited are rewritten.
+ */
+export async function saveStudentPortalData(
+  data: StudentPortalData,
+  parts: { homework?: boolean; messages?: boolean } = { homework: true, messages: true }
+): Promise<StudentPortalData> {
   if (!isStorageConfigured()) {
     throw new Error(storageErrorMessage());
   }
@@ -263,8 +257,26 @@ export async function saveStudentPortalData(data: StudentPortalData): Promise<St
   const homework = Array.isArray(data.homework) ? data.homework : [];
   const messages = Array.isArray(data.messages) ? data.messages : [];
 
-  await saveHomeworkByClass(homework);
-  await writeMessagesByMonth(messages);
+  let manifest = await ensurePortalManifest({ fresh: true });
+  const files: JsonFile[] = [];
+  const labels: string[] = [];
+
+  if (parts.homework) {
+    const plan = planHomeworkFiles(homework, manifest);
+    files.push(...plan.files);
+    manifest = plan.manifest;
+    labels.push(`${homework.length} homework`);
+  }
+  if (parts.messages) {
+    const plan = planMessageFiles(messages, manifest);
+    files.push(...plan.files);
+    manifest = plan.manifest;
+    labels.push(`${messages.length} messages`);
+  }
+
+  files.push({ relativePath: PORTAL_MANIFEST_PATH, data: { ...manifest, version: 1, updatedAt: new Date().toISOString() } });
+  await writeStorageJsonBatch(files, `Update student portal (${labels.join(", ")})`);
+  clearPortalManifestCache();
 
   const saved = { homework, messages };
   memoryPortal = saved;

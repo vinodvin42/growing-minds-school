@@ -10,8 +10,8 @@ import {
 
 export const PORTAL_MANIFEST_PATH = `${PORTAL_ROOT}/manifest.json`;
 
-/** In-process cache TTL — reduces repeat reads on warm serverless instances. */
-export const STORAGE_CACHE_TTL_MS = 120_000;
+/** Short in-process cache to absorb bursts; storage reads revalidate with ETags so data is fresh after this. */
+export const STORAGE_CACHE_TTL_MS = 10_000;
 
 export interface PortalYearIndex {
   studentClassSlugs: string[];
@@ -220,7 +220,7 @@ export async function updatePortalYearIndex(
   year: string,
   updater: (current: PortalYearIndex) => PortalYearIndex
 ): Promise<PortalManifest> {
-  const manifest = await ensurePortalManifest();
+  const manifest = await ensurePortalManifest({ fresh: true });
   const current = getYearIndex(manifest, year);
   const nextIndex = updater(current);
   const next: PortalManifest = {

@@ -16,7 +16,7 @@ import {
   LEGACY_STUDENTS_PATH,
 } from "@/lib/portal-storage-paths";
 import { isStorageConfigured, storageErrorMessage } from "@/lib/storage/config";
-import { readStorageJson, readStorageText, writeStorageJson, writeStorageJsonBatch } from "@/lib/storage/index";
+import { readStorageJsonMany, readStorageText, writeStorageJsonBatch } from "@/lib/storage/index";
 import type { StudentAdminInput, StudentRecord, StudentsRegistry } from "@/types/student";
 import { DEFAULT_STUDENT_LOGIN_ID, DEFAULT_STUDENT_PASSWORD } from "@/types/student";
 
@@ -71,8 +71,7 @@ async function loadStudentsFromManifest(): Promise<StudentRecord[]> {
   const paths = studentJsonPaths(manifest);
   const students: StudentRecord[] = [];
 
-  for (const path of paths) {
-    const file = await readStorageJson<{ students?: StudentRecord[] }>(path);
+  for (const file of await readStorageJsonMany<{ students?: StudentRecord[] }>(paths)) {
     if (file?.students?.length) {
       students.push(...file.students);
     }
@@ -125,7 +124,7 @@ export async function saveStudentsRegistry(registry: StudentsRegistry): Promise<
   }
 
   const activeSlugs = [...byClass.keys()];
-  const manifest = await ensurePortalManifest();
+  const manifest = await ensurePortalManifest({ fresh: true });
   const knownSlugs = manifest.years[year]?.studentClassSlugs ?? [];
 
   const files = [...new Set([...activeSlugs, ...knownSlugs])].map((slug) => ({

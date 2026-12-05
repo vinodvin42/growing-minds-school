@@ -14,7 +14,7 @@ export async function GET() {
     return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
   }
 
-  const registry = await getStudentsRegistry();
+  const registry = await getStudentsRegistry({ fresh: true });
   return NextResponse.json({
     success: true,
     students: registry.students.map(toStudentProfile),

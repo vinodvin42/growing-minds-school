@@ -13,7 +13,7 @@ export async function GET() {
   }
 
   const year = academicYear();
-  const registry = await getStudentsRegistry();
+  const registry = await getStudentsRegistry({ fresh: true });
   const studentIds = registry.students.map((s) => s.id);
   const accounts = await getAllStudentFeeSummaries(studentIds, year);
 

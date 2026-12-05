@@ -106,6 +106,9 @@ Files are served at `/api/storage/uploads/...` and `/api/storage/admissions/...`
 ## Notes
 
 - **No Blob operation limits** — data lives in Git, not Vercel Blob.
-- **Saves commit to GitHub** — each admin save creates a git commit (may take 1–2 seconds).
+- **One commit per save** — every admin save (homework, messages, roster, fees, calendar) writes all its files plus `portal/manifest.json` in a single git commit.
+- **Data commits do not redeploy** — `vercel.json` has an `ignoreCommand` that skips the Vercel build when a commit only touches `new-website/data/`. Code changes still deploy normally.
+- **Reads are live** — the server revalidates each file with GitHub using ETags, so a save made on one server instance is visible on every other instance on the next request (unchanged files cost a cheap 304). In-memory caches are 10 seconds at most.
+- **Local dev safety** — `.env.local` pulled from Vercel contains `VERCEL=1`, which would make `npm run dev` read and write the live GitHub data. Run dev with `VERCEL=` and `STORAGE_BACKEND=filesystem` (see `.claude/launch.json` at the repo root).
 - **Large uploads** — images/PDFs are stored in the repo via GitHub API (keep files reasonably sized).
 - **Rebuild manifest** — POST `/api/admin/migrate-storage` (admin login required) rescans storage and updates `portal/manifest.json`.

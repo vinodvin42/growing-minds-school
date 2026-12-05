@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SiteLayout from "@/components/SiteLayout";
 import PageHero from "@/components/PageHero";
-import AdmissionForm from "@/components/AdmissionForm";
+import AdmissionApplication from "@/components/AdmissionApplication";
 import AdmissionApplyHelp from "@/components/AdmissionApplyHelp";
 
 export const metadata: Metadata = {
@@ -29,11 +29,12 @@ export default function AdmissionsPage() {
                   <span className="admission-form-card__badge">Academic Year 2026–27</span>
                   <h2 className="admission-form-card__title">Online Admission Application</h2>
                   <p className="admission-form-card__subtitle">
-                    Complete each section below. Required fields are marked with an asterisk.
+                    Pay the application fee, then complete each section of the form. Required fields are marked
+                    with an asterisk.
                   </p>
                 </div>
                 <div className="admission-form-card__body">
-                  <AdmissionForm />
+                  <AdmissionApplication />
                 </div>
               </div>
             </div>

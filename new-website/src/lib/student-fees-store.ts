@@ -1,6 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { isStorageConfigured, storageErrorMessage } from "@/lib/storage/config";
-import { readStorageJson, writeStorageJsonBatch } from "@/lib/storage/index";
+import { readStorageJson, readStorageJsonMany, writeStorageJsonBatch } from "@/lib/storage/index";
 import {
   STORAGE_CACHE_TTL_MS,
   ensurePortalManifest,
@@ -38,8 +38,7 @@ async function loadAccountsFromManifest(year: string, extraStudentIds: string[] 
   const paths = feeJsonPaths(manifest, year, extraStudentIds);
   const map = new Map<string, StudentFeeAccount>();
 
-  for (const path of paths) {
-    const file = await readStorageJson<StudentFeeAccount>(path);
+  for (const file of await readStorageJsonMany<StudentFeeAccount>(paths)) {
     if (!file?.studentId) continue;
     map.set(file.studentId, normalizeAccount(file, year));
   }
@@ -127,7 +126,7 @@ export async function saveStudentFeeAccounts(accounts: StudentFeeAccount[]): Pro
     updatedAt: new Date().toISOString(),
   }));
 
-  const manifest = await ensurePortalManifest();
+  const manifest = await ensurePortalManifest({ fresh: true });
   const yearIndex = getYearIndex(manifest, year);
   const updatedManifest = {
     ...manifest,

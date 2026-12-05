@@ -2,5 +2,6 @@
   "framework": "nextjs",
   "installCommand": "npm --prefix new-website install",
   "buildCommand": "npm --prefix new-website run build",
-  "outputDirectory": "new-website/.next"
+  "outputDirectory": "new-website/.next",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)new-website/data'"
 }

@@ -218,11 +218,33 @@ export type AdmissionEmailData = {
   siblingSchool?: string;
   siblingStandard?: string;
   files: Record<string, string>;
+  payment?: AdmissionPaymentEmailData;
 };
+
+export type AdmissionPaymentEmailData = {
+  reference: string;
+  /** e.g. "₹500" — null when the fee was waived */
+  amount: string | null;
+  paymentId: string | null;
+  orderId: string;
+  paidAt?: string;
+};
+
+function paymentSection(payment?: AdmissionPaymentEmailData) {
+  if (!payment) return "";
+  return section("Application Fee", [
+    { label: "Application ref.", value: payment.reference },
+    { label: "Amount paid", value: payment.amount ?? "Waived (fee disabled)" },
+    ...(payment.paymentId ? [{ label: "Razorpay payment ID", value: payment.paymentId }] : []),
+    ...(payment.amount ? [{ label: "Razorpay order ID", value: payment.orderId }] : []),
+    ...(payment.paidAt ? [{ label: "Paid on", value: formatDate(payment.paidAt) }] : []),
+  ]);
+}
 
 export function admissionAdminNotification(data: AdmissionEmailData) {
   const body = `
     ${infoBanner(`<strong>New application received.</strong> Review the details below and open each document using the buttons provided. Reply to this email to contact the parent directly.`)}
+    ${paymentSection(data.payment)}
     ${section("Student Details", [
       { label: "Full name", value: data.studentName },
       { label: "Date of birth", value: formatDate(data.dateOfBirth) },
@@ -307,7 +329,12 @@ export function contactAcknowledgment(name: string) {
   });
 }
 
-export function admissionAcknowledgment(studentName: string, standard: string, parentName: string) {
+export function admissionAcknowledgment(
+  studentName: string,
+  standard: string,
+  parentName: string,
+  payment?: AdmissionPaymentEmailData
+) {
   const body = `
     <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:${DARK};">Dear <strong>${escapeHtml(parentName)}</strong>,</p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.7;color:${DARK};">
@@ -318,6 +345,7 @@ export function admissionAcknowledgment(studentName: string, standard: string, p
       { label: "Applying for", value: standard },
       { label: "Status", value: "Under review" },
     ])}
+    ${paymentSection(payment)}
     <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:${DARK};">
       Our admission team will review your application and documents. We will contact you on the phone number provided within <strong>3–5 working days</strong>.
     </p>

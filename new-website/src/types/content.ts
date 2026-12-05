@@ -8,6 +8,14 @@ export interface SiteSettings {
   officeHours: string;
   mapEmbedUrl: string;
   footerDescription: string;
+  /** Online admission application fee (Razorpay). Optional so older saved content still loads. */
+  admissionFee?: AdmissionFeeSettings;
+}
+
+export interface AdmissionFeeSettings {
+  enabled: boolean;
+  amountInr: number;
+  label?: string;
 }
 
 export interface CarouselSlide {

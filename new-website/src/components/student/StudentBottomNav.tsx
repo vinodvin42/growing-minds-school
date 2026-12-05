@@ -5,12 +5,11 @@ import { usePathname } from "next/navigation";
 import { useStudentNotifications } from "@/components/student/StudentNotificationProvider";
 
 const TABS = [
-  { href: "/student/dashboard", label: "Home", icon: "fa-home", countKey: "total" as const },
+  { href: "/student/dashboard", label: "Home", icon: "fa-home", countKey: null },
+  { href: "/student/homework", label: "Homework", icon: "fa-book", countKey: "homework" as const },
   { href: "/student/calendar", label: "Calendar", icon: "fa-calendar-alt", countKey: "calendar" as const },
-  { href: "/student/homework", label: "Work", icon: "fa-book", countKey: "homework" as const },
-  { href: "/student/messages", label: "Alerts", icon: "fa-bullhorn", countKey: "messages" as const },
+  { href: "/student/messages", label: "Notices", icon: "fa-bullhorn", countKey: "messages" as const },
   { href: "/student/fees", label: "Fees", icon: "fa-wallet", countKey: "fees" as const },
-  { href: "/student/profile", label: "Profile", icon: "fa-user", countKey: null },
 ] as const;
 
 export default function StudentBottomNav() {
@@ -19,7 +18,6 @@ export default function StudentBottomNav() {
 
   return (
     <nav className="student-bottom-nav" aria-label="Student app navigation">
-      <div className="student-bottom-nav__rainbow" aria-hidden="true" />
       <div className="student-bottom-nav__inner">
         {TABS.map((tab) => {
           const active = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);

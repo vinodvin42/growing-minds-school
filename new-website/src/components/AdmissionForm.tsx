@@ -25,7 +25,25 @@ const FILE_FIELDS = [
   "previousTC",
 ] as const;
 
-export default function AdmissionForm() {
+export type AdmissionSubmitResult = {
+  reference: string;
+  paymentId: string | null;
+  amount: string | null;
+  message: string;
+  emailSent: boolean;
+};
+
+type AdmissionFormProps = {
+  prefill?: { parentEmail?: string; applyingForStandard?: string };
+  /** Called after the server accepted the application. */
+  onSubmitted?: (result: AdmissionSubmitResult) => void;
+  /** Called when the server says the paid session is missing/used (402/403/409). */
+  onSessionLost?: (message: string) => void;
+};
+
+class SessionLostError extends Error {}
+
+export default function AdmissionForm({ prefill, onSubmitted, onSessionLost }: AdmissionFormProps = {}) {
   const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [expandAll, setExpandAll] = useState(false);
@@ -51,6 +69,9 @@ export default function AdmissionForm() {
     fd.append("field", field);
     const res = await fetch("/api/admission/upload", { method: "POST", body: fd });
     const result = await res.json();
+    if ([402, 403, 409].includes(res.status)) {
+      throw new SessionLostError(result.message || "Your payment session has expired.");
+    }
     if (!res.ok || !result.success) {
       throw new Error(result.message || `Failed to upload ${field}`);
     }
@@ -99,6 +120,21 @@ export default function AdmissionForm() {
       });
       const result = await res.json();
 
+      if ([402, 403, 409].includes(res.status)) {
+        throw new SessionLostError(result.message || "Your payment session has expired.");
+      }
+
+      if (res.ok && result.success && onSubmitted) {
+        onSubmitted({
+          reference: result.reference,
+          paymentId: result.paymentId ?? null,
+          amount: result.amount ?? null,
+          message: result.message,
+          emailSent: Boolean(result.emailSent),
+        });
+        return;
+      }
+
       if (res.ok && result.success) {
         setStatus({
           type: "success",
@@ -115,6 +151,10 @@ export default function AdmissionForm() {
         });
       }
     } catch (err) {
+      if (err instanceof SessionLostError && onSessionLost) {
+        onSessionLost(err.message);
+        return;
+      }
       setStatus({
         type: "error",
         message:
@@ -210,7 +250,7 @@ export default function AdmissionForm() {
                   className={ADMISSION_SELECT_CLASS}
                   name="applyingForStandard"
                   required
-                  defaultValue=""
+                  defaultValue={prefill?.applyingForStandard ?? ""}
                 >
                   <option value="">Select standard</option>
                   {STANDARD_OPTIONS.map(([value, label]) => (
@@ -297,6 +337,7 @@ export default function AdmissionForm() {
                   className={ADMISSION_INPUT_CLASS}
                   name="parentEmail"
                   placeholder="you@example.com"
+                  defaultValue={prefill?.parentEmail ?? ""}
                   required
                 />
               </AdmissionField>

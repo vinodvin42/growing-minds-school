@@ -3,6 +3,7 @@ import { defaultContent, CONTENT_PATH } from "@/data/default-content";
 import { isStorageConfigured } from "@/lib/storage/config";
 import { readStorageText, writeStorageText } from "@/lib/storage/index";
 import type { SiteContent } from "@/types/content";
+import { normalizeFeeConfig } from "@/lib/admission-payment";
 
 /** Public pages that render CMS content — revalidate after admin saves. */
 export const CONTENT_REVALIDATE_PATHS = [
@@ -52,7 +53,11 @@ export async function saveSiteContent(content: SiteContent): Promise<SiteContent
 
 function mergeWithDefaults(data: Partial<SiteContent>): SiteContent {
   return {
-    settings: { ...defaultContent.settings, ...data.settings },
+    settings: {
+      ...defaultContent.settings,
+      ...data.settings,
+      admissionFee: normalizeFeeConfig({ ...defaultContent.settings.admissionFee, ...data.settings?.admissionFee }),
+    },
     homepage: { ...defaultContent.homepage, ...data.homepage },
     about: {
       ...defaultContent.about,

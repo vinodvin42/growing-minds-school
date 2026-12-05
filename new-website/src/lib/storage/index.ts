@@ -115,6 +115,20 @@ export async function readStorageJson<T>(relativePath: string): Promise<T | null
   }
 }
 
+/** Read many JSON files in parallel (bounded), preserving input order. */
+export async function readStorageJsonMany<T>(relativePaths: string[], concurrency = 8): Promise<(T | null)[]> {
+  const results: (T | null)[] = new Array(relativePaths.length).fill(null);
+  let next = 0;
+  async function worker() {
+    while (next < relativePaths.length) {
+      const i = next++;
+      results[i] = await readStorageJson<T>(relativePaths[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, relativePaths.length) }, worker));
+  return results;
+}
+
 export async function writeStorageJson(relativePath: string, data: unknown): Promise<void> {
   await writeStorageText(relativePath, JSON.stringify(data, null, 2));
 }

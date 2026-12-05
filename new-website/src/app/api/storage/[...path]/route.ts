@@ -26,6 +26,11 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
+  // Admission payment/application records contain parent PII — never serve them; only document files.
+  if (relativePath.startsWith("admissions/") && !(path.extname(relativePath).toLowerCase() in MIME)) {
+    return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+  }
+
   let data: Buffer | null = null;
 
   if (backend === "filesystem") {

@@ -1,6 +1,6 @@
 import { unstable_noStore as noStore } from "next/cache";
 import { isStorageConfigured, storageErrorMessage } from "@/lib/storage/config";
-import { readStorageJson, writeStorageJson } from "@/lib/storage/index";
+import { readStorageJson, writeStorageJsonBatch } from "@/lib/storage/index";
 import { academicYear, holidaysPath, remindersPath } from "@/lib/portal-storage-paths";
 import {
   emptyCalendarData,
@@ -14,7 +14,7 @@ import type { StudentProfile } from "@/types/student";
 
 type ItemsFile<T> = { items: T[] };
 
-const MEMORY_TTL_MS = 30 * 1000;
+const MEMORY_TTL_MS = 10 * 1000;
 let memoryCalendar: StudentCalendarData | null = null;
 let memoryCalendarAt = 0;
 let memoryYear = "";
@@ -90,8 +90,13 @@ export async function saveStudentCalendarData(
     createdAt: h.createdAt || now,
   }));
 
-  await writeStorageJson(holidaysPath(year), { items: normalizedHolidays });
-  await writeStorageJson(remindersPath(year), { items: reminders });
+  await writeStorageJsonBatch(
+    [
+      { relativePath: holidaysPath(year), data: { items: normalizedHolidays } },
+      { relativePath: remindersPath(year), data: { items: reminders } },
+    ],
+    `Update calendar (${normalizedHolidays.length} holidays, ${reminders.length} reminders)`
+  );
 
   const saved = { holidays: normalizedHolidays, reminders };
   memoryCalendar = saved;

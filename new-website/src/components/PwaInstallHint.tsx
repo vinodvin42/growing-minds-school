@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   getPwaInstallMode,
@@ -17,6 +18,7 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = "pwa-install-dismissed";
 
 export default function PwaInstallHint() {
+  const pathname = usePathname();
   const [mode, setMode] = useState<PwaInstallMode | null>(null);
   const [hidden, setHidden] = useState(true);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
@@ -58,6 +60,8 @@ export default function PwaInstallHint() {
     setDeferred(null);
   }
 
+  // The student app has its own compact hint; never stack banners over it.
+  if (pathname?.startsWith("/student")) return null;
   if (hidden || !mode || mode === "installed") return null;
 
   if (mode === "ios-safari") {

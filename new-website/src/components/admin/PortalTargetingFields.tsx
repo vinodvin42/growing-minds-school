@@ -60,7 +60,16 @@ export function PortalTargetingFields({
         <>
           <div className="col-md-3">
             <label className="admin-field__label">Standard</label>
-            <select className="form-select" value={standard ?? "All"} onChange={(e) => onChange({ standard: e.target.value })}>
+            <select
+              className={`form-select${standard === "" ? " is-invalid" : ""}`}
+              value={standard ?? "All"}
+              onChange={(e) => onChange({ standard: e.target.value })}
+            >
+              {standard === "" && (
+                <option value="" disabled>
+                  Choose class…
+                </option>
+              )}
               <option value="All">All standards</option>
               {STUDENT_STANDARDS.map((s) => (
                 <option key={s} value={s}>

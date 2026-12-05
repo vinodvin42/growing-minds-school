@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getCurrentStudentProfile } from "@/lib/student-auth";
 import StudentPageHeader from "@/components/student/StudentPageHeader";
+import StudentLogoutButton from "@/components/student/StudentLogoutButton";
 
 export const metadata: Metadata = {
   title: "My Profile",
@@ -41,6 +42,7 @@ export default async function StudentProfilePage() {
           </div>
         ))}
       </div>
+      <StudentLogoutButton studentId={student.id} />
     </div>
   );
 }

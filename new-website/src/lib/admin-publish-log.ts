@@ -11,7 +11,7 @@ export type AdminPublishLog = {
 };
 
 export function liveSiteNote(): string {
-  return "Live site will refresh in about 1 minute.";
+  return "Live now — students see it on their next refresh.";
 }
 
 export function buildFeePublishLog(

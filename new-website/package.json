@@ -13,7 +13,8 @@
     "reset:student-passwords": "tsx scripts/reset-student-passwords.ts",
     "test:email": "tsx scripts/test-email.ts",
     "generate:vapid": "node scripts/generate-vapid.mjs",
-    "pwa:icons": "node scripts/generate-pwa-icons.mjs"
+    "pwa:icons": "node scripts/generate-pwa-icons.mjs",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
